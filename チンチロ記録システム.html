@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>チンチロ ポイント管理</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#172033;background:#f3f5f9}*{box-sizing:border-box}body{margin:0;padding:22px}.wrap{max-width:980px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}h1{font-size:clamp(24px,4vw,34px);margin:0}.sub{color:#667085;margin:5px 0 0}.panel{background:#fff;border:1px solid #e3e7ef;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 3px 12px #1822300a}.panel h2{font-size:18px;margin:0 0 13px}.players{display:flex;gap:9px;flex-wrap:wrap}.player{border:1px solid #d8deea;background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;min-width:120px;text-align:left}.player.active{border:2px solid #3977e8;background:#eef4ff;padding:9px 13px}.player-wrap{display:flex;align-items:stretch;gap:5px}.player-wrap>.player{flex:1}.delete-player{padding:7px 9px;font-size:12px;background:#fff0f0;color:#b42318;align-self:flex-start}.edit-player{padding:7px 9px;font-size:12px;background:#eef4ff;color:#2459ad;align-self:flex-start}.player strong{display:block}.player small{color:#667085}.score{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:3px}.positive{color:#16834b}.negative{color:#c03939}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input{font:inherit;padding:10px 12px;border:1px solid #ccd3df;border-radius:10px;min-width:0}button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:#e9edf5;color:#172033}button.primary{background:#2868d7;color:white}button.danger{background:#fff0f0;color:#b42318}button:disabled{opacity:.45;cursor:not-allowed}.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px}.role{background:#f7f9fc;border:1px solid #e1e6ef;border-radius:12px;padding:13px 10px;text-align:center}.role:hover{border-color:#3977e8;background:#eef4ff}.role b{display:block;font-size:16px}.role span{display:block;font-size:18px;font-weight:800;margin-top:3px}.muted{color:#667085;font-size:13px}.history{width:100%;border-collapse:collapse}.history th,.history td{text-align:left;padding:10px 8px;border-bottom:1px solid #edf0f5;font-size:14px}.history th{color:#667085;font-weight:600}.empty{text-align:center;color:#8a94a6;padding:24px}.tools{display:flex;gap:8px;flex-wrap:wrap}.hint{font-size:13px;color:#667085;margin-top:10px}@media(max-width:560px){body{padding:13px}.panel{padding:14px}.history th:nth-child(1),.history td:nth-child(1){display:none}}
+
+.modal-backdrop{position:fixed;inset:0;background:#10182888;display:none;align-items:center;justify-content:center;padding:18px;z-index:1000}.modal-backdrop.show{display:flex}.modal{width:min(100%,400px);background:#fff;border-radius:16px;padding:20px;box-shadow:0 16px 50px #0003}.modal h2{margin:0 0 12px;font-size:19px}.modal p{color:#475467;line-height:1.6}.modal input{width:100%;margin:8px 0 16px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div><h1>🎲 チンチロ ポイント管理</h1><p class="sub">役を選ぶだけでポイントを自動集計・保存</p></div><span class="muted" id="saveState">このブラウザに自動保存</span></header>
+<section class="panel"><h2>プレイヤー</h2><div class="players" id="players"></div><div class="row" style="margin-top:13px"><input id="playerName" placeholder="プレイヤー名" maxlength="20"><button class="primary" id="addPlayer">＋ プレイヤー追加</button></div></section>
+<section class="panel"><h2>役を選択</h2><p class="muted" id="turnLabel">ポイントを加算するプレイヤーを選択してください。</p><div class="roles" id="roles"></div><p class="hint">役を押すと、選択中のプレイヤーにポイントが加算され、履歴にも保存されます。</p></section>
+<section class="panel"><h2>合計ポイント</h2><div id="totals" class="players"></div><div class="player" style="margin-top:12px;cursor:default;max-width:320px"><strong>全プレイヤーの平均ポイント</strong><div class="score" id="average">— pt</div><small class="muted">各プレイヤーの合計ポイントの平均</small></div></section>
+<section class="panel"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">記録履歴</h2><div class="tools"><button id="undo" disabled>↶ 直前の記録を取り消す</button><button class="danger" id="clear">全記録をリセット</button></div></div><div style="overflow-x:auto"><table class="history"><thead><tr><th>日時</th><th>プレイヤー</th><th>役</th><th>ポイント</th></tr></thead><tbody id="history"></tbody></table></div><div id="empty" class="empty">まだ記録がありません。</div></section>
+</main>
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+ <div class="modal"><h2 id="modalTitle"></h2><p id="modalMessage"></p><input id="modalInput" maxlength="20" style="display:none"><div class="modal-actions"><button id="modalCancel">キャンセル</button><button class="primary" id="modalOk">決定</button></div></div>
+</div>
+<script>
+const roles=[['ピンゾロ',498],['ゾロ目6',297],['ゾロ目5',296],['ゾロ目4',294],['ゾロ目3',293],['ゾロ目2',292],['シゴロ',190],['通常6',77],['通常5',70],['通常4',64],['通常3',58],['通常2',52],['通常1',47],['目無し',-100],['ヒフミ',-200]];
+const KEY='chinchiro-score-v1';
+let state={players:[{id:1,name:'プレイヤー1'}],selected:1,history:[],nextId:2};
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.players)&&Array.isArray(saved.history))state={...state,...saved};}catch(e){}
+const $=id=>document.getElementById(id);const fmt=n=>(n>0?'+':'')+n;
+function save(){localStorage.setItem(KEY,JSON.stringify(state));$('saveState').textContent='✓ 保存済み';}
+function total(id){return state.history.filter(x=>x.playerId===id).reduce((s,x)=>s+x.points,0)}
+function attempts(id){return state.history.filter(x=>x.playerId===id).length}
+function averageFor(id){const records=state.history.filter(x=>x.playerId===id);return records.length?records.reduce((sum,x)=>sum+x.points,0)/records.length:null}
+function averageText(id){const value=averageFor(id);return value===null?'—':fmt(Math.round(value*10)/10)+' pt'}
+function render(){
+ $('players').innerHTML='';state.players.forEach(p=>{const wrap=document.createElement('div');wrap.className='player-wrap';const b=document.createElement('button');b.className='player'+(p.id===state.selected?' active':'');b.innerHTML=`<strong>${esc(p.name)}</strong><small>合計</small><div class="score ${total(p.id)<0?'negative':'positive'}">${fmt(total(p.id))} pt</div><small>試行回数：${attempts(p.id)}回</small><small>1回あたり平均：${averageText(p.id)}</small>`;b.onclick=()=>{state.selected=p.id;save();render()};const edit=document.createElement('button');edit.className='edit-player';edit.textContent='名前変更';edit.title=p.name+'の名前を変更';edit.onclick=()=>renamePlayer(p.id);const del=document.createElement('button');del.className='delete-player';del.textContent='削除';del.title=p.name+'を削除';del.onclick=()=>deletePlayer(p.id);wrap.append(b,edit,del);$('players').append(wrap)});
+ $('turnLabel').textContent='選択中：'+(state.players.find(p=>p.id===state.selected)?.name||'なし');
+ $('roles').innerHTML='';roles.forEach(([name,points])=>{const b=document.createElement('button');b.className='role';b.innerHTML=`<b>${name}</b><span class="${points<0?'negative':'positive'}">${fmt(points)} pt</span>`;b.disabled=!state.players.length;b.onclick=()=>addRecord(name,points);$('roles').append(b)});
+ $('totals').innerHTML='';state.players.forEach(p=>{const d=document.createElement('div');d.className='player';d.style.cursor='default';d.innerHTML=`<strong>${esc(p.name)}</strong><div class="score ${total(p.id)<0?'negative':'positive'}">${fmt(total(p.id))} pt</div><small class="muted">試行回数：${attempts(p.id)}回</small><br><small class="muted">1回あたり平均：${averageText(p.id)}</small>`;$('totals').append(d)});
+ const avg=state.players.length?state.players.reduce((sum,p)=>sum+total(p.id),0)/state.players.length:null;
+ $('average').textContent=avg===null?'— pt':fmt(Math.round(avg*10)/10)+' pt';
+ $('average').className='score '+(avg<0?'negative':'positive');
+ $('history').innerHTML='';[...state.history].reverse().forEach(x=>{const tr=document.createElement('tr');const p=state.players.find(p=>p.id===x.playerId);tr.innerHTML=`<td>${new Date(x.time).toLocaleString('ja-JP')}</td><td>${esc(p?.name||'削除済み')}</td><td>${esc(x.role)}</td><td class="${x.points<0?'negative':'positive'}"><b>${fmt(x.points)} pt</b></td>`;$('history').append(tr)});
+ $('empty').style.display=state.history.length?'none':'block';$('undo').disabled=!state.history.length;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addRecord(role,points){if(!state.players.some(p=>p.id===state.selected))return;state.history.push({playerId:state.selected,role,points,time:Date.now()});save();render()}
+function showModal({title,message='',inputValue=null,confirmText='決定',onConfirm}){
+ const backdrop=$('modalBackdrop'),input=$('modalInput');$('modalTitle').textContent=title;$('modalMessage').textContent=message;
+ input.style.display=inputValue===null?'none':'block';input.value=inputValue??'';$('modalOk').textContent=confirmText;backdrop.classList.add('show');
+ const close=()=>{backdrop.classList.remove('show');$('modalOk').onclick=null;$('modalCancel').onclick=null};
+ $('modalCancel').onclick=close;$('modalOk').onclick=()=>{const value=inputValue===null?true:input.value.trim();if(inputValue!==null&&!value){$('modalMessage').textContent='名前を入力してください。';input.focus();return}close();onConfirm(value)};
+ if(inputValue!==null){input.focus();input.select()}else $('modalOk').focus();
+}
+function renamePlayer(id){const player=state.players.find(p=>p.id===id);if(!player)return;showModal({title:'プレイヤー名を変更',message:'新しい名前を入力してください。',inputValue:player.name,confirmText:'変更する',onConfirm:name=>{const target=state.players.find(p=>p.id===id);if(!target)return;target.name=name;save();render()}})}
+function deletePlayer(id){const player=state.players.find(p=>p.id===id);if(!player)return;const count=state.history.filter(x=>x.playerId===id).length;const detail=count?`このプレイヤーの記録${count}件も一緒に削除されます。`:'このプレイヤーを削除します。';showModal({title:'プレイヤーを削除',message:`「${player.name}」を削除してよろしいですか？ ${detail}`,confirmText:'削除する',onConfirm:()=>{state.players=state.players.filter(p=>p.id!==id);state.history=state.history.filter(x=>x.playerId!==id);if(state.selected===id)state.selected=state.players[0]?.id??null;save();render()}})}
+$('addPlayer').onclick=()=>{const name=$('playerName').value.trim();if(!name){alert('プレイヤー名を入力してください。');return}const id=state.nextId++;state.players.push({id,name});state.selected=id;$('playerName').value='';save();render()};
+$('playerName').addEventListener('keydown',e=>{if(e.key==='Enter')$('addPlayer').click()});
+$('undo').onclick=()=>{if(!state.history.length)return;const x=state.history.pop();save();render()};
+$('clear').onclick=()=>{if(!state.history.length)return;if(confirm('すべてのポイント記録を削除します。よろしいですか？')){state.history=[];save();render()}};
+render();
+</script></body></html>
